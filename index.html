@@ -814,6 +814,11 @@ body.cour::after{content:'';position:fixed;inset:0;border:7px solid var(--yellow
 #rules .rl{font-size:15vh;align-items:center;justify-content:center}#rules .rx small{color:#fff;white-space:nowrap}#rules .re,#rules .rj{text-wrap:balance}
 /* lobby: settings on the left, players on the right (teacher) */
 @media (min-width:901px){.ww-lobby>.ww-pane:first-child{order:2}.ww-lobby>.ww-pane:last-child{order:1}.ww-lobby{grid-template-columns:1fr 1.25fr}}
+.mb-q .j b.hid{background:rgba(var(--cr),.22);border-bottom:3px dashed var(--yellow);color:var(--dim);font-weight:700}
+
+/* 🎓 practice bomb */
+.prl{font-family:var(--disp);font-weight:700;font-size:clamp(24px,2.6vw,44px);color:var(--yellow);text-align:center;padding:.35em 0;line-height:1.1}.prl small{display:block;font-size:.5em;color:var(--dim)}
+.coach{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.coach>div{display:flex;align-items:center;gap:10px;background:#f5efdf;color:#16181b;border-left:7px solid var(--yellow);padding:calc(7px*var(--k)) 16px calc(7px*var(--k)) 10px;max-width:100%}.coach i{font-style:normal;font-size:calc(30px*var(--k))}.coach p{margin:0;font-size:max(14px,calc(20px*var(--k)));font-weight:600;line-height:1.2}.coach small{display:block;font-size:.72em}
 body::before{opacity:.75!important}
 </style>
 </head>
@@ -1871,7 +1876,7 @@ function buffFX(k){if(!k)return '';var kind=k.replace(/\d/g,''),t=+(k.replace(/\
   if(kind==='god')return '<i class="bfx god"><s></s><em><i></i></em>'+sv('f1',grad('bfgG',['#ffffff','#ffffff','#f2fbff','#dff4ff'])+'<path d="'+F1+'" fill="url(#bfgG)"/>')+sv('f2','<path d="'+F2+'" fill="#ffffff" opacity=".9"/>')+'<b></b><b></b><b></b>'+zaps()+'</i>';
   if(kind==='aura')return '<i class="bfx aura t'+t+'"><b></b><b></b><b></b><b></b><b></b><b></b></i>';return ''}
 // ── END SHARED ──
-GAME_TITLE='TICK TALK';GAME_TITLE_JP='チクタク・トーク';ABLY_CHANNEL='ticktalk-room1';MM_VERSION='1.0.0';
+GAME_TITLE='TICK TALK';GAME_TITLE_JP='チクタク・トーク';ABLY_CHANNEL='ticktalk-room1';MM_VERSION='1.3.0';
 // 🛠 ?test = test mode: always local, own channel + own saved settings
 var TEST=(/[?&]test(?:=(\w+))?/.exec(location.search)||0);TEST=TEST?TEST[1]||'new':'';if(TEST==='new'){TEST=Math.random().toString(36).slice(2,8);location.replace(location.pathname+'?test='+TEST+'&local=1&dev')}
 if(TEST){ABLY_CHANNEL='ticktalk-test-'+TEST;showSplash=function(){}}
@@ -1890,6 +1895,13 @@ function setRules(c){if(!c)return;RULES[6]=c.fz===0?['⚠️','Wrong word? <b>Lo
   RULES[4]=c.right?['👉','<b>Flick a card right</b> to pass it. Cards only go right! You can hold <b>'+c.h+' cards</b>.','カードを右にはじいて渡す。渡せるのは右の人だけ。持てるのは'+c.h+'枚まで']:['🤝','<b>Flick a card left or right</b> to pass it to the person next to you. You can hold <b>'+c.h+' cards</b>.','カードを左右にはじいて隣の人に渡す。持てるのは'+c.h+'枚まで']}
 var _R7=RULES[7];
 function bombSVG(st){return ''} // drawn in bomb_theme.js
+
+// the piece of the Japanese phrase that translates the missing word: [where, text]; where = -1 when it isn't in there as such
+function jpPart(q){var i=q.fj.indexOf(q.jp),j=q.jp;if(i<0){for(var L=j.length-1;L>=1&&i<0;L--)for(var s=0;s+L<=q.jp.length&&i<0;s++){var x=q.jp.substr(s,L);if(/[一-龠々ァ-ヶ]/.test(x)&&q.fj.indexOf(x)>=0){j=x;i=q.fj.indexOf(x)}}}return [i,j]}
+// 🙈 can the Japanese word be hidden here? Not without a phrase, not when it isn't found, not when nothing useful would be left ("do my ＿ / ＿をする")
+function canHide(q){if(!q.fj)return false;var p=jpPart(q);if(p[0]<0)return false;var r=q.fj.slice(0,p[0])+q.fj.slice(p[0]+p[1].length);
+  return !!(r.replace(/[のをにがはでとへもなやいるすたてだ、。！？\s]/g,'')||(q.pre+' '+q.post).replace(/\b(a|an|the|to|be|is|are|my|his|her|your|it|of|in|on|at|and|i|you|he|she|we|they|do|not|very|so)\b/gi,'').replace(/[^a-z]/gi,''))}
+function jpBlank(q){return q.fj.split(jpPart(q)[1]).join('＿＿')}
 // ══════════════ 🔌 INSIDE THE BOMB — look + sound of Tick Talk (v0.13). Nothing here is shared with the Mochi games. ══════════════
 // Colours = real circuit-board colours. bg = board, tr = copper under the paint, cu = bare copper / gold pads, a = action, b = info, c = highlight
 PALETTES.length=0;PALETTES.push(
@@ -1998,13 +2010,12 @@ sfxSlam=function(){ttOn()};
 function joinHTML(){
   var R=st&&st.roster;
   // no state from the big screen yet → wait for it (it may bring the class list) instead of showing the type-your-name box
-  if(!st&&!typeName)return '<div class="center">'+logo('clamp(44px,11vw,76px)')+'<div class="msg">'+(ready?'Waiting for the big screen… 大画面を待っています':'Connecting… 接続中')+'</div>'+
-    '<button class="lnk" onclick="typeName=true;render()">Type your name · 名前を入力</button></div>';
-  if(R&&R.length&&!typeName){
+  if(!st&&!typeName)return '<div class="center">'+logo('clamp(44px,11vw,76px)')+'<div class="msg">'+(ready?'Waiting for the big screen… 大画面を待っています':'Connecting… 接続中')+'</div>'+'</div>';
+  if(R&&R.length&&(!typeName||!st.fr)){
     var here=R.filter(function(x){return !x.a}),ab=R.filter(function(x){return x.a});
     var btn=function(x){return '<button class="rn'+(x.t?' taken':'')+(x.a?' ab':'')+'"'+(x.t?' disabled':'')+' data-n="'+escHTML(x.l)+'" onclick="pickName(this.dataset.n)">'+escHTML(x.l)+(x.t?'<small>✓ joined</small>':'')+'</button>'};
     return '<div class="center top">'+logo('clamp(30px,6vw,46px)')+'<div class="msg"><b>Tap your name · 自分の名前をタップ</b></div>'+(nameErr?'<div class="msg err">'+nameErr+'</div>':'')+
-      '<div class="rgrid">'+here.map(btn).join('')+ab.map(btn).join('')+'</div><button class="lnk" onclick="typeName=true;render()">Not on the list? Type your name · 名前を入力</button></div>';
+      '<div class="rgrid">'+here.map(btn).join('')+ab.map(btn).join('')+'</div>'+(st.fr?'<button class="lnk" onclick="typeName=true;render()">Not on the list? Type your name · 名前を入力</button>':'')+'</div>';
   }
   return '<div class="center">'+logo('clamp(44px,11vw,76px)')+'<div class="bigb">'+bombSVG('')+'</div>'+
     '<div class="namebox"><label for="nameIn">Your name · 名前</label><input id="nameIn" maxlength="12" autocomplete="off" value="'+escHTML(myName)+'" placeholder="Taro / たろう" onkeydown="if(event.key===\'Enter\')doJoin()"></div>'+
@@ -2012,12 +2023,12 @@ function joinHTML(){
     (R&&R.length?'<button class="lnk" onclick="typeName=false;render()">◀ Back to the class list</button>':'')+
     '<div class="msg">'+(ready?'':'Connecting… 接続中')+'</div></div>';
 }
-function pickName(v){myName=String(v||'');try{localStorage.setItem('ob_name',myName)}catch(e){}nameErr='';audio();joined=true;hello();render()}
+function pickName(v){myName=String(v||'');try{localStorage.setItem('ob_name',myName)}catch(e){}nameErr='';audio();myEp=st&&st.re||'';_fresh=1;joined=true;hello();render()}
 function doJoin(){var i=$('nameIn'),v=(i?i.value:myName)||'';v=Array.from(v.replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim()).slice(0,12).join('');
-  if(!v){nameErr='Type your name first. 名前を入れてね。';render();return}myName=v;try{localStorage.setItem('ob_name',v)}catch(e){}nameErr='';audio();joined=true;hello();render()}
+  if(!v){nameErr='Type your name first. 名前を入れてね。';render();return}myName=v;try{localStorage.setItem('ob_name',v)}catch(e){}nameErr='';audio();myEp=st&&st.re||'';_fresh=1;joined=true;hello();render()}
 // ✏️ fix a typed name in the lobby (user 7 Dec). Hidden when the name came from the class list.
 var editName=false,renameErr='';
-function ownName(){var R=st&&st.roster;return !(R&&R.some(function(x){return x.l===me.nm}))}
+function ownName(){if(st&&st.re&&!st.fr)return false;var R=st&&st.roster;return !(R&&R.some(function(x){return x.l===me.nm}))}
 function startRename(){editName=true;renameErr='';render();setTimeout(function(){var i=$('renIn');if(i){i.focus();i.select()}},30)}
 function doRename(){var i=$('renIn'),v=(i?i.value:'')||'';v=Array.from(v.replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim()).slice(0,12).join('');
   if(!v){renameErr='Type your name first. 名前を入れてね。';render();return}
@@ -2078,6 +2089,14 @@ var did=(function(){try{if(!LOCALMODE){var me0=JSON.parse(localStorage.getItem(K
   var d=sessionStorage.getItem(KEY+'_did');if(!d){d='t'+Math.random().toString(36).slice(2,10);sessionStorage.setItem(KEY+'_did',d)}return d}catch(e){return 't'+Math.random().toString(36).slice(2,10)}})();
 var myName=(function(){try{return localStorage.getItem('ob_name')||''}catch(e){return ''}})(); // same name key as Mochi Mayhem
 var me=null,st=null,joined=false,nameErr='',typeName=false,ready=false,bus=null,upCh=null,_rejoin=false,_bestPt=0,_recvAt=0;
+// 🚪 the code of the class list my name was chosen from (see the big screen's CLASS LIST GATE). _fresh = the student has just tapped / typed a name
+var myEp=(function(){try{return (JSON.parse(localStorage.getItem(KEY+'_me')||'null')||{}).ep||''}catch(e){return ''}})(),_fresh=0;
+function reChoose(){if(!joined)return;joined=false;me=null;typeName=false;myName='';myEp='';_fresh=0;_rejoin=false;var again=false;
+  try{localStorage.removeItem(KEY+'_me');localStorage.removeItem('ob_name');sessionStorage.removeItem('ob_joined');again=Date.now()-(+sessionStorage.getItem('gate_t')||0)<4000;sessionStorage.setItem('gate_t',Date.now());sessionStorage.setItem('gate_msg','1')}catch(e){again=true}
+  if(again){nameErr=GATE_MSG;render()}else location.reload()}
+var GATE_MSG='Choose your name again · もう一度、名前を選んでね';try{if(sessionStorage.getItem('gate_msg')){sessionStorage.removeItem('gate_msg');setTimeout(function(){if(!joined&&!nameErr){nameErr=GATE_MSG;render()}},0)}}catch(e){}
+function gateState(){if(!st)return false;if(st.re&&!st.fr)typeName=false;if(joined&&st.re&&myEp!==st.re){reChoose();return true}
+  return !joined&&!!$('nameIn')&&(typeName||!(st.roster&&st.roster.length))} // somebody is typing: don't redraw (every other student who joined wiped the box)
 function pub(n,d){if(ready&&upCh)upCh.publish(n,d)}
 // 🎨 my own colors (the mochi itself never changes). -1 = same as the big screen
 var myPal=(function(){try{var v=localStorage.getItem('ob_mypal');return v==null?-1:+v}catch(e){return -1}})(),_palOn=-2,palOpen=false;
@@ -2088,27 +2107,27 @@ function palPop(){return palOpen?'<div class="palpop"><div class="msg">🎨 Your
 var _rejoin=false,_bestPt=0;function myLook(){try{var o=JSON.parse(localStorage.getItem('mm_look')||'null');return o&&o.name===myName?o.look:undefined}catch(e){}} // only for the same student (shared tablets) // 💾 my mochi, kept across refreshes (8 Dec)
 
 function myLook(){try{var o=JSON.parse(localStorage.getItem('mm_look')||'null');return o&&o.name===myName?o.look:undefined}catch(e){}}
-function hello(){if(joined)pub('hello',{did:did,name:myName,rejoin:_rejoin||undefined,look:myLook()})}
+function hello(){if(joined)pub('hello',{did:did,name:myName,ep:myEp,j:_fresh||undefined,rejoin:_rejoin||undefined,look:myLook()})}
 function initBus(){
   bus=makeBus('dev-'+did,function(){ready=true;if(joined)hello();else askState();render()},function(){ready=false;render()});
   if(!bus){render();return}
   var pin=function(c){return {subscribe:function(n,fn){c.subscribe(n,function(m){var d=m.data;if(d&&d.pt!=null){if(d.pt<_bestPt)return;_bestPt=d.pt}fn(m)})}}};
   var main=pin(bus.ch(ABLY_CHANNEL,'SUBSCRIBE')),mine=pin(bus.ch(ABLY_CHANNEL+'-d-'+did,'SUBSCRIBE'));upCh=bus.ch(ABLY_CHANNEL+'-up','PUBLISH');
-  main.subscribe('state',function(m){st=m.data;verTag(st.v&&st.v!==MM_VERSION?st.v:'');readLooks(st.looks);syncPal();if(!joined||(me&&me.phase==='setup'))render()});
+  main.subscribe('state',function(m){st=m.data;if(gateState())return;verTag(st.v&&st.v!==MM_VERSION?st.v:'');readLooks(st.looks);syncPal();if(!joined||(me&&me.phase==='setup'))render()});
   main.subscribe('probe',function(){if(joined)hello()});
-  mine.subscribe('you',function(m){if(m.data.did===did){joined=true;_rejoin=false;onYou(m.data)}});
+  mine.subscribe('you',function(m){if(m.data.did===did&&joined){_fresh=0;_rejoin=false;onYou(m.data)}});
   mine.subscribe('renamed',function(m){if(m.data.did!==did)return;if(m.data.ok){myName=m.data.name;try{localStorage.setItem('ob_name',myName)}catch(e){}editName=false;renameErr=''}
     else renameErr=m.data.empty?'Type your name first. 名前を入れてね。':'"'+escHTML(m.data.name)+'" is already playing — add an initial. その名前は使われています。';render()});
-  mine.subscribe('name-taken',function(m){if(m.data.did!==did)return;joined=false;me=null;nameErr=m.data.empty?'Type your name first. 名前を入れてね。':'"'+escHTML(m.data.name)+'" is already playing — add an initial. その名前は使われています。';render()});
-  mine.subscribe('rejoin-fail',function(m){if(m.data.did!==did)return;_rejoin=false;joined=false;me=null;try{localStorage.removeItem(KEY+'_me')}catch(e){}render()});
+  mine.subscribe('name-taken',function(m){if(m.data.did!==did)return;joined=false;me=null;_fresh=0;nameErr=!m.data.empty&&st&&st.re&&!st.fr?'"'+escHTML(m.data.name)+'" has already been chosen. その名前はもう選ばれています。':m.data.empty?'Type your name first. 名前を入れてね。':'"'+escHTML(m.data.name)+'" is already playing — add an initial. その名前は使われています。';render()});
+  mine.subscribe('rejoin-fail',function(m){if(m.data.did!==did)return;try{sessionStorage.removeItem('ob_joined')}catch(e){}_rejoin=false;joined=false;me=null;try{localStorage.removeItem(KEY+'_me')}catch(e){}render()});
   mine.subscribe('partner-no',function(m){if(m.data.did!==did)return;_pErr='"'+escHTML(m.data.name||'')+'" is already playing. その名前は使われています。';render()});
   main.subscribe('views',function(m){var d=m.data,x=joined&&d.m[did];if(x)onYou(Object.assign({},d.c,d.g[x.g]||{},x))});
   mine.subscribe('note',function(m){if(m.data.did===did)onNote(m.data)});
-  mine.subscribe('kick',function(m){if(m.data.did===did){joined=false;me=null;try{localStorage.removeItem(KEY+'_me')}catch(e){}render()}});
+  mine.subscribe('kick',function(m){if(m.data.did===did)reChoose()});
 }
 function askState(){if(ready&&!st)pub('want',{did:did})}
 setInterval(askState,2500);
-setInterval(function(){if(joined&&ready)pub('ping',{did:did,name:myName,look:me&&me.phase==='setup'?myLook():undefined,rejoin:_rejoin||undefined,gameId:me&&me.gameId})},12000);
+setInterval(function(){if(joined&&ready)pub('ping',{did:did,name:myName,ep:myEp,j:_fresh||undefined,look:me&&me.phase==='setup'?myLook():undefined,rejoin:_rejoin||undefined,gameId:me&&me.gameId})},12000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)hello()});
 // rejoin automatically after a refresh (same tablet, within 6 h)
 (function(){try{var m0=JSON.parse(localStorage.getItem(KEY+'_me')||'null');if(m0&&m0.did===did&&m0.name&&Date.now()-m0.t<6*3600e3){myName=m0.name;joined=true;_rejoin=true}}catch(e){}})();
@@ -2120,7 +2139,7 @@ function readLooks(s){if(s==null)return;var o={};String(s).split(',').forEach(fu
 var _scrKey='';
 function onYou(m){me=m;_recvAt=Date.now();
   if(m.look){if(!_dT)_draft=null;LOOKS[m.n]=m.look;try{localStorage.setItem('mm_look',JSON.stringify({name:m.nm,look:m.look}))}catch(e){}}
-  if(!LOCALMODE)try{localStorage.setItem(KEY+'_me',JSON.stringify({did:did,name:myName,t:Date.now()}))}catch(e){}
+  if(!LOCALMODE)try{localStorage.setItem(KEY+'_me',JSON.stringify({did:did,name:myName,ep:myEp,t:Date.now()}))}catch(e){}
   var key=m.gameId+'|'+m.phase+'|'+m.round+'|'+m.scr,fresh=key!==_scrKey;_scrKey=key;
   if(fresh){_pErr='';onScreen(m)}
   if(!fresh&&partial(m))return;render()}
@@ -2159,7 +2178,7 @@ function tableHTML(){return '<div class="ww-table">'+me.table.map(function(r,i){
 window.addEventListener('load',function(){syncPal();if(!navigator.webdriver)showSplash('📱 TABLET · タブレット');initBus();render()});
 // ══════════════ MOCHI BOMB — tablet ══════════════
 var _wt=0,_sel=null,_note='',_nT=null,_wait={};
-function onScreen(m){_sw=null;_sel=null;_wait={};_in={};_drag=null;if(m.scr==='res'){_rt=Date.now();setTimeout(function(){if(me&&me.scr==='res')render()},3050)}if(m.scr==='wire'){_wt=Date.now();setTimeout(function(){if(me&&me.scr==='wire')render()},1250);slam('✂️ CUT THE WIRE!','ワイヤーを切れ！','win')}if(m.scr==='res')slam(m.win?'DEFUSED!':'BOOM!',m.win?'爆弾解除！':'爆発した！',m.win?'win':'ko')}
+function onScreen(m){_sw=null;_sel=null;_wait={};_in={};_drag=null;if(m.scr==='res'){_rt=Date.now();setTimeout(function(){if(me&&me.scr==='res')render()},3050)}if(m.scr==='wire'){_wt=Date.now();setTimeout(function(){if(me&&me.scr==='wire')render()},1250);slam('✂️ CUT THE WIRE!','ワイヤーを切れ！','win')}if(m.scr==='res')slam(m.pr?'PRACTICE DONE!':m.win?'DEFUSED!':'BOOM!',m.pr?'練習おわり！':m.win?'爆弾解除！':'爆発した！',m.win?'win':'ko')}
 // _wait = cards just sent (hidden at once, before the big screen answers) · _in = cards that just arrived (they slide in from that side)
 function partial(m){var H=(m.hand||[]).map(function(t){return t.id});if(_sel!=null&&H.indexOf(_sel)<0)_sel=null;
   Object.keys(_wait).forEach(function(k){if(H.indexOf(+k)<0||m.fz>0)delete _wait[k]});
@@ -2182,13 +2201,13 @@ function dragEnd(cancel){var D=_drag;_drag=null;if(!D)return;if(cancel){render()
 var _in={};function onNote(d){if(d.k==='gfull'){_gErr='That team is full! · 満員です';render();return}if((d.k==='got'||d.k==='new')&&d.t!=null){_in[d.t]={f:d.f||'N',u:Date.now()+700}}if(d.k==='full')_wait={};
   var t=d.k==='full'?'✋ '+escHTML(d.nm)+'\'s hands are full! · いっぱい！':d.k==='got'?'📥 '+escHTML(d.nm)+' → <b>'+escHTML(d.en)+'</b>':d.k==='new'?'🎴 New card! · <b>'+escHTML(d.en)+'</b>':'⚠️ ERROR! Wrong word was entered! · エラー！'+(d.s?' −'+d.s+'s':'');
   _note='<div class="mb-note '+d.k+'">'+t+'</div>';clearTimeout(_nT);var e=$('note');if(e)e.innerHTML=_note;_nT=setTimeout(function(){_note='';var x=$('note');if(x)x.innerHTML=''},d.k==='bad'||d.k==='full'?2400:1800)}
-function hdrRight(){return (me.scr==='play'&&me.isCour?'<span class="cb">📦 DISTRIBUTOR<s> · 配り役</s></span>':'')+'<span class="rd">'+(me.round?'BOMB '+me.round:'')+'</span>'}
+function hdrRight(){return (me.scr==='play'&&me.isCour?'<span class="cb">📦 DISTRIBUTOR<s> · 配り役</s></span>':'')+'<span class="rd">'+(me.pr?'🎓 PRACTICE · 練習':me.round?'BOMB '+me.round:'')+'</span>'}
 function cdLeft(){return me.cd?Math.max(0,me.cd-(Date.now()-_recvAt)/1000):0}
 function fzLeft(){return me.fz?Math.max(0,me.fz-(me.paused?0:(Date.now()-_recvAt)/1000)):0}
 function idx(){for(var i=0;i<me.seat.length;i++)if(me.seat[i].id===did)return i;return -1}
 function nb(d){var i=idx(),n=me.seat.length;return i<0||n<2?null:me.seat[(i+d+n)%n]}
-function hl(q){if(!q.fj)return '<b>'+escHTML(q.jp)+'</b>';var i=q.fj.indexOf(q.jp),j=q.jp;if(i<0){for(var L=j.length-1;L>=1&&i<0;L--)for(var s=0;s+L<=q.jp.length&&i<0;s++){var x=q.jp.substr(s,L);if(/[一-龠々ァ-ヶ]/.test(x)&&q.fj.indexOf(x)>=0){j=x;i=q.fj.indexOf(x)}}}
-  if(i<0)return escHTML(q.fj)+' <small>（'+escHTML(q.jp)+'）</small>';return escHTML(q.fj.slice(0,i))+'<b>'+escHTML(j)+'</b>'+escHTML(q.fj.slice(i+j.length))}
+function hl(q,hide){if(!q.fj)return '<b>'+escHTML(q.jp)+'</b>';if(hide&&canHide(q))return escHTML(jpBlank(q)).split('＿＿').join('<b class="hid">　？　</b>');
+  var P=jpPart(q),i=P[0],j=P[1];if(i<0)return escHTML(q.fj)+' <small>（'+escHTML(q.jp)+'）</small>';return escHTML(q.fj.slice(0,i))+'<b>'+escHTML(j)+'</b>'+escHTML(q.fj.slice(i+j.length))}
 function sel(id){if(fzLeft()>0)return;_sel=_sel===id?null:id;render()}
 function doPass(d,id){if(d>0&&me.right)return;if(id==null)id=_sel;if(id==null||fzLeft()>0||me.paused)return;var o=nb(d);if(isFull(o)){onNote({k:'full',nm:o.nm});_sel=null;render();return}sent(id);pub('pass',{did:did,b:me.b,t:id,dir:d});_sel=null;render();var e=document.querySelector('.mb-n.'+(d>0?'l':'r'));if(e)e.classList.add('pop')}
 function doPlace(s,id){if(id==null)id=_sel;if(id==null||fzLeft()>0||me.paused||me.need[s].ok)return;sent(id);pub('place',{did:did,b:me.b,t:id,s:s});_sel=null;render()}
@@ -2206,19 +2225,22 @@ function cardHTML(t){var f=function(d){var o=nb(d);return !o||isFull(o)},a=_in[t
 // 📦 the distributor's job, impossible to miss: on the seat / result screen before the bomb, on the countdown, and all through the bomb (copper frame, badge, pulsing DRAW)
 function roleHTML(big){return '<div class="role'+(big?' rbig':'')+'"><i>📦</i><div><b>YOU are the DISTRIBUTOR!</b><span>あなたが配り役！</span>'+(big?'<ol><li>👂 <b>Listen</b>: what do they need? <small>必要な単語を聞く</small></li><li>🎴 Tap <b>DRAW</b>. Only <b>you</b> can! <small>引けるのはあなただけ</small></li><li>👈👉 <b>Pass</b> the card on! <small>カードを渡す</small></li></ol>':'<small>Only <b>you</b> can draw cards from the pile. Draw them and pass them on!<br>山から引けるのはあなただけ。引いて、みんなに渡そう</small>')+'</div></div>'}
 function nxStrip(){return !me.nx||me.last||me.few?'':me.nxMe?'<div class="nxs me"><i>📦</i><span><u>NEXT BOMB · 次の爆弾</u><b>YOU are the DISTRIBUTOR!</b> あなたが配り役！<small>Only you can draw from the pile · 山から引けるのはあなただけ</small></span></div>':'<div class="nxs">📦 Next distributor: <b>'+escHTML(me.nx)+'</b> · 次の配り役</div>'}
+// 🎓 hints during the practice bomb, chosen by the big screen for this student
+function coachHTML(){var C=escHTML(me.cour||''),T={use:['👆','You have your word! <b>Drag it up.</b>','自分の単語がある！上にドラッグしよう'],ask:['🗣️','<b>Ask your group</b> for your word!','必要な単語を言って、みんなに聞こう'],askd:['🗣️','Nobody has your word. <b>Ask '+C+' to draw!</b>','だれも持っていない。'+C+'さんに「引いて！」と頼もう'],help:['🎉','You finished! <b>Help your friends.</b>','完成！みんなを手伝おう'],draw:['📦','<b>Tap DRAW</b>, then pass the card on.','「引く」を押して、カードを渡そう'],full:['✋','Your hand is full. <b>Pass a card first.</b>','手札がいっぱい。先に1枚渡そう'],pass:['👂','A friend needs your card. <b>Listen and pass it!</b>','友だちが君のカードを探している。聞いて渡そう']};
+  return '<div class="coach">'+(me.co||[]).filter(Boolean).map(function(k){var t=T[k];return '<div><i>'+t[0]+'</i><p>'+t[1]+'<small>'+t[2]+'</small></p></div>'}).join('')+'</div>'}
 function HOW(){var dn=me.nx||me.cour;return '<div class="mb-how"><div><i>'+(me.right?'👉':'👈 👉')+'</i><b>'+(me.right?'Flick right to pass':'Flick to pass')+'</b><small>'+(me.right?'右にはじいて渡す（右だけ！）':'左右にはじいて渡す')+'</small></div><div><i>👆</i><b>Drag up to use</b><small>上の空欄に入れる</small></div>'+(me.dist&&dn?'<div class="dn"><i>📦</i><b>Only '+escHTML(dn)+' can draw</b><small>'+escHTML(dn)+'さんが配り役。ほしいカードを頼もう</small></div>':me.dist?'<div><i>📦</i><b>The distributor draws</b><small>配り役だけが山から引ける</small></div>':'<div><i>🎴</i><b>Use a word = new card</b><small>使うと山から1枚もらえる</small></div>')+'</div>'}
 var _rm0=rulesMini;rulesMini=function(){setRules(st&&st.cfg);return _rm0()};
 function screenHTML(s){
   if(s==='seat')return '<div class="center"><div class="big-t">Sit in this order!</div>'+(seatEd()?'<div class="msg swp">'+(_sw?'<b>Now tap who changes seats with '+escHTML(swNm())+'</b> · 交換する人をタップ':'🪑 <b>Tap two names to swap seats</b> · 2人をタップで席を交換')+'</div>':'<div class="msg">この順番で、丸くなって座ろう</div>')+ring()+(me.right?'<div class="msg"><b>Pass only to the RIGHT ➡️ カードは右の人にだけ渡せる</b></div>':'')+'<div class="msg">◀ Left · 左: <b>'+escHTML((nb(1)||{}).nm||'')+'</b>　　Right · 右: <b>'+escHTML((nb(-1)||{}).nm||'')+'</b> ▶</div>'+(me.nxMe?roleHTML():HOW())+'</div>'+startBar();
   if(s==='play'){var c=cdLeft();if(c>0&&me.isCour)return '<div class="center"><div class="cdn sm" id="cdn">'+Math.ceil(c)+'</div>'+roleHTML(true)+'</div>';if(c>0)return '<div class="center"><div class="msg">Get ready · 準備はいい？</div><div class="cdn" id="cdn">'+Math.ceil(c)+'</div>'+HOW()+'</div>';
     var done=me.need.every(function(q){return q.ok});
-    return (fzLeft()>0?'<div class="mb-err"><b>⚠️ ERROR!</b><span>Wrong word was entered!</span><small>間違った単語が入力されました</small><em id="fzn">'+Math.ceil(fzLeft())+'</em></div>':'')+'<div class="mb-play">'+'<div class="mb-top"><div class="mb-prog">💣 <b>'+me.prog[0]+' / '+me.prog[1]+'</b></div>'+pileHTML()+'</div><div id="note">'+_note+'</div><div class="mb-need w'+me.need.length+'">'+(done?'<div class="mb-done"><b>✓ You\'re done! Keep passing cards.</b><span>完成！カードを渡してみんなを助けよう</span></div>':'')+me.need.map(function(q,i){return '<button class="mb-q'+(q.ok?' ok':_sel!=null?' go':'')+(done?' sm':'')+'" onclick="doPlace('+i+')"><span class="j">'+hl(q)+'</span><span class="e">'+escHTML(q.pre)+'<i>'+(q.ok?escHTML(q.en):'?')+'</i>'+escHTML(q.post)+'</span></button>'}).join('')+'</div>'+
+    return (fzLeft()>0?'<div class="mb-err"><b>⚠️ ERROR!</b><span>Wrong word was entered!</span><small>間違った単語が入力されました</small><em id="fzn">'+Math.ceil(fzLeft())+'</em></div>':'')+'<div class="mb-play">'+'<div class="mb-top"><div class="mb-prog">💣 <b>'+me.prog[0]+' / '+me.prog[1]+'</b></div>'+pileHTML()+'</div><div id="note">'+_note+'</div><div class="mb-need w'+me.need.length+'">'+(done?'<div class="mb-done"><b>✓ You\'re done! Keep passing cards.</b><span>完成！カードを渡してみんなを助けよう</span></div>':'')+me.need.map(function(q,i){return '<button class="mb-q'+(q.ok?' ok':_sel!=null?' go':'')+(done?' sm':'')+'" onclick="doPlace('+i+')"><span class="j">'+hl(q,me.hj&&!q.ok)+'</span><span class="e">'+escHTML(q.pre)+'<i>'+(q.ok?escHTML(q.en):'?')+'</i>'+escHTML(q.post)+'</span></button>'}).join('')+'</div>'+
       '<div class="mb-row">'+side(1,'◀ LEFT · 左')+'<div class="mb-hand">'+hand().map(cardHTML).join('')+(hand().length?'':'<div class="msg">No cards · カードなし</div>')+'</div>'+side(-1,'RIGHT · 右 ▶')+'</div>'+
-      '<div class="msg mb-tip">'+(_sel!=null?'<b>Now tap a gap or a friend</b> · 空欄か隣の人をタップ':(me.right?'👉 flick right to pass · 右へ渡す':'👈 👉 flick to pass · 渡す')+'　　👆 drag up to use · 使う')+'</div></div>'}
+      (me.co&&_sel==null?coachHTML():'<div class="msg mb-tip">'+(_sel!=null?'<b>Now tap a gap or a friend</b> · 空欄か隣の人をタップ':(me.right?'👉 flick right to pass · 右へ渡す':'👈 👉 flick to pass · 渡す')+'　　👆 drag up to use · 使う')+'</div>')+'</div>'}
   if(s==='wire'){var fz=fzLeft()>0?'<div class="mb-err"><b>⚠️ ERROR!</b><span>Wrong wire! New clue!</span><small>ちがうワイヤー！ヒントが変わる</small><em id="fzn">'+Math.ceil(fzLeft())+'</em></div>':'',w=Date.now()-_wt<1200;
-    return fz+'<div class="mb-wire"><div class="wt">✂️ CUT THE WIRE! <small>ワイヤーを切れ！</small></div><div id="note">'+_note+'</div>'+(me.clue?'<div class="wh">🗣️ <b>SAY THIS to your group!</b><small>グループに伝えよう！</small></div><div class="mb-q clue"><span class="j">'+hl(me.clue)+'</span><span class="e">'+escHTML(me.clue.pre)+'<i>?</i>'+escHTML(me.clue.post)+'</span></div><div class="msg">Someone has the word on their wire · だれかがその単語のワイヤーを持っている</div>':
+    return fz+'<div class="mb-wire"><div class="wt">✂️ CUT THE WIRE! <small>ワイヤーを切れ！</small></div><div id="note">'+_note+'</div>'+(me.clue?'<div class="wh">🗣️ <b>SAY THIS to your group!</b><small>グループに伝えよう！</small></div><div class="mb-q clue"><span class="j">'+hl(me.clue,me.hj)+'</span><span class="e">'+escHTML(me.clue.pre)+'<i>?</i>'+escHTML(me.clue.post)+'</span></div><div class="msg">Someone has the word on their wire · だれかがその単語のワイヤーを持っている</div>':
       '<div class="wh">👂 <b>Listen to '+escHTML(me.who)+'!</b><small>'+escHTML(me.who)+'さんの話を聞こう</small></div><div class="wires">'+(me.ws||[]).map(function(x){return '<button class="wr c'+(x.i%5)+'"'+(w?' disabled':'')+' onclick="doCut('+x.i+')"><i></i><b>'+escHTML(x.en)+'</b><span>✂️ CUT · 切る</span><i></i></button>'}).join('')+'</div><div class="msg">Is this the word? <b>Cut it!</b> If not, don\'t touch! · ヒントの単語なら切る。ちがうなら触らない</div>')+'</div>'}
-  if(s==='res')return '<div class="center top"><div class="big-t'+(me.win?' gold':'')+'">'+(me.win?'💣 DEFUSED! <small>'+me.took+'s</small>':'💥 BOOM! <small>'+me.prog[0]+' / '+me.prog[1]+'</small>')+'</div><div class="mb-all">'+me.all.map(function(q){return '<div class="'+(q.ok?'':'no')+'"><small>'+escHTML(q.nm)+'</small><b>'+escHTML(q.pre)+'<i>'+escHTML(q.en)+'</i>'+escHTML(q.post)+'</b><span>'+hl(q)+'</span></div>'}).join('')+'</div></div>'+nxStrip()+startBar();
+  if(s==='res')return '<div class="center top"><div class="big-t'+(me.win?' gold':'')+'">'+(me.pr?'🎓 PRACTICE DONE! <small>練習おわり！</small>':me.win?'💣 DEFUSED! <small>'+me.took+'s</small>':'💥 BOOM! <small>'+me.prog[0]+' / '+me.prog[1]+'</small>')+'</div>'+(me.pr?'<div class="msg"><b>Now the real bomb: beat the timer!</b> · 次は本番。時間内に止めよう！</div>':'')+'<div class="mb-all">'+me.all.map(function(q){return '<div class="'+(q.ok?'':'no')+'"><small>'+escHTML(q.nm)+'</small><b>'+escHTML(q.pre)+'<i>'+escHTML(q.en)+'</i>'+escHTML(q.post)+'</b><span>'+hl(q)+'</span></div>'}).join('')+'</div></div>'+nxStrip()+startBar();
   if(s==='final')return '<div class="center"><div class="bigb">'+bombSVG('win')+'</div><div class="big-t gold">'+me.rec[0]+' / '+me.rec[1]+' bombs defused!</div><div class="msg">'+me.rec[1]+'個中'+me.rec[0]+'個の爆弾を止めた！</div></div>';
   return '<div class="center"><div class="msg">'+(s==='few'?'Your group needs 3 players · グループに3人必要':s==='full'?'All the groups are full — join the next game! · 満員です。次のゲームで参加してね':s==='watch'?'You join from the next bomb · 次の爆弾から参加':'Look at the big screen · 大画面を見てね')+'</div></div>'}
 // the ring as YOU see it: you are at the bottom, your left neighbour on the left
@@ -2238,7 +2260,7 @@ var _cutK='';
 // 👑 only the captain's tablet starts bombs. After a bomb the button waits 3 s so the phrases get read first
 function startBar(){if(me.last)return '<div class="mb-rdy"><b>🏁 That was the last bomb! · 最後の爆弾でした</b></div>';if(me.few)return '<div class="mb-rdy"><b>Your group needs 3 players · グループに3人必要</b></div>';
   if(!me.lead)return '<div class="mb-rdy"><b>👑 '+escHTML(me.ln)+' starts the next bomb · '+escHTML(me.ln)+'さんがスタート</b></div>';var soon=me.scr==='res'&&Date.now()-_rt<3000;
-  return '<div class="mb-rdy"><button class="big" '+(soon||me.paused||_st0===me.b?'disabled':'')+' onclick="doStart()">'+(soon?'📖 Read the words…':'▶ START BOMB '+(me.round+1)+' · スタート')+'</button>'+(me.scr==='res'?'<button class="big sm2 rst"'+(me.paused?' disabled':'')+' onclick="reseat()">🪑 Seats · 席を変える</button>':'')+'<b>👑 You start it when everyone is ready</b></div>'}
+  return '<div class="mb-rdy"><button class="big" '+(soon||me.paused||_st0===me.b?'disabled':'')+' onclick="doStart()">'+(soon?'📖 Read the words…':me.pr&&me.scr==='seat'?'🎓 START PRACTICE · 練習スタート':'▶ START BOMB '+(me.round+1)+' · スタート')+'</button>'+(me.scr==='res'?'<button class="big sm2 rst"'+(me.paused?' disabled':'')+' onclick="reseat()">🪑 Seats · 席を変える</button>':'')+'<b>👑 You start it when everyone is ready</b></div>'}
 var _st0=null;function doStart(){if(!me.lead||me.paused||_st0===me.b)return;_st0=me.b;setTimeout(function(){_st0=null;if(me&&me.scr!=='play')render()},2500);pub('start',{did:did,b:me.b});render()}
 var _rt=0;
 var _cd=false,_fz=false;function everyTick(){if(me.scr!=='play'&&me.scr!=='wire'){_fz=false;return}var z=fzLeft();if(z>0){_fz=true;var x=$('fzn');if(x)x.textContent=Math.ceil(z)}else if(_fz){_fz=false;render()}var c=cdLeft();if(c>0){_cd=true;var e=$('cdn');if(e)e.textContent=Math.ceil(c)}else if(_cd){_cd=false;render()}}
